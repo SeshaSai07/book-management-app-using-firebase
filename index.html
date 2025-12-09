@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Book Management (Plain HTML/JS + Firebase)</title>
+
+  <!-- Google font -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      --bg:#0f1724;
+      --card:#0b1220;
+      --muted:#93a4b8;
+      --accent:#6ee7b7;
+      --glass: rgba(255,255,255,0.04);
+      --glass-2: rgba(255,255,255,0.02);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:Inter,system-ui,Arial;
+      background: radial-gradient(1000px 600px at 10% 10%, rgba(99,102,241,0.12), transparent),
+                  linear-gradient(180deg,#071028 0%, #061526 100%);
+      color:#e6eef8;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      min-height:100vh;
+      padding:28px;
+    }
+
+    header{
+      display:flex;
+      gap:12px;
+      align-items:center;
+      justify-content:space-between;
+      margin-bottom:22px;
+    }
+    .brand{
+      display:flex;
+      gap:14px;
+      align-items:center;
+    }
+    .logo{
+      width:56px;height:56px;border-radius:12px;
+      background: linear-gradient(135deg,#7c3aed,#06b6d4);
+      box-shadow:0 8px 30px rgba(8,17,44,0.6);
+      display:flex;align-items:center;justify-content:center;font-weight:700;
+      font-size:18px;color:white;
+    }
+    h1{margin:0;font-size:20px;letter-spacing:0.2px}
+    p.subtitle{margin:0;color:var(--muted);font-size:13px}
+
+    .controls{
+      display:flex;
+      gap:10px;
+      align-items:center;
+    }
+    .btn{
+      background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+      border:1px solid rgba(255,255,255,0.04);
+      color:var(--accent);
+      padding:10px 14px;
+      border-radius:10px;
+      font-weight:600;
+      cursor:pointer;
+      display:inline-flex;
+      gap:8px;
+      align-items:center;
+      box-shadow: 0 6px 20px rgba(2,6,23,0.5);
+    }
+    .btn.ghost{ color:var(--muted); border:1px dashed rgba(255,255,255,0.03); background:transparent; }
+    .btn.primary{ background: linear-gradient(90deg,#06b6d4,#7c3aed); color:#041025; border:0; }
+
+    /* grid */
+    .cards-grid{
+      display:grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap:18px;
+      margin-top:18px;
+    }
+    @media (max-width:1000px){ .cards-grid{ grid-template-columns:repeat(2,1fr); } }
+    @media (max-width:640px){ .cards-grid{ grid-template-columns:1fr; } }
+
+    .card{
+      background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border: 1px solid rgba(255,255,255,0.03);
+      padding:14px;
+      border-radius:14px;
+      display:flex;
+      gap:12px;
+      align-items:flex-start;
+      transition: transform 160ms ease, box-shadow 160ms ease;
+    }
+    .card:hover{ transform: translateY(-6px); box-shadow:0 18px 40px rgba(2,6,23,0.6); }
+    .cover{
+      width:120px;height:160px;border-radius:8px; object-fit:cover; flex-shrink:0; background:var(--glass);
+    }
+    .card-body{ flex:1 }
+    .title{ font-size:16px; margin:0 0 6px 0; font-weight:700; color:#fff }
+    .meta{ font-size:13px;color:var(--muted); margin:0 0 12px 0; }
+    .price{ font-weight:700; color:var(--accent); margin-bottom:10px; display:inline-block; }
+
+    .card-actions{ display:flex; gap:8px; flex-wrap:wrap; }
+    .icon-btn{
+      background:transparent;border:1px solid rgba(255,255,255,0.03); padding:8px 10px;border-radius:8px;color:var(--muted);
+      cursor:pointer;font-size:13px;
+    }
+
+    /* sidebar form */
+    .sidebar{
+      position:fixed; right:18px; top:18px; width:360px; max-width:calc(100% - 40px);
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-radius:14px; padding:18px; border:1px solid rgba(255,255,255,0.03);
+      box-shadow: 0 20px 60px rgba(2,6,23,0.7);
+    }
+    .form-row{ margin-bottom:12px; display:flex; flex-direction:column; gap:6px; }
+    label{ font-size:13px; color:var(--muted) }
+    input[type="text"], input[type="number"], textarea{
+      padding:10px 12px; border-radius:10px; border:1px solid rgba(255,255,255,0.03); background:var(--glass-2);
+      color:#e6eef8; outline:none;
+    }
+
+    .close-x{ position:absolute; right:12px; top:10px; cursor:pointer; color:var(--muted) }
+
+    /* modal */
+    .modal-backdrop{ position:fixed; inset:0; background:rgba(1,6,15,0.6); display:flex; align-items:center; justify-content:center; z-index:60; }
+    .modal{
+      width:min(720px, 95%); background:linear-gradient(180deg,#071025,#04101a); padding:20px; border-radius:12px; border:1px solid rgba(255,255,255,0.03);
+    }
+    .modal .row{ display:flex; gap:14px; align-items:flex-start; }
+    .modal img{ width:240px;height:320px; object-fit:cover; border-radius:8px; }
+
+    /* small helper */
+    .muted{ color:var(--muted); font-size:13px }
+    .empty{ text-align:center; margin-top:60px; color:var(--muted) }
+
+    footer{ margin-top:34px; color:var(--muted); font-size:13px }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <div class="logo">BM</div>
+      <div>
+        <h1>Book Management</h1>
+        <p class="subtitle">Create · Read · Update · Delete — live with Firebase</p>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button id="seedBtn" class="btn ghost">Seed Sample</button>
+      <button id="openAdd" class="btn primary">+ Add Book</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="grid" class="cards-grid"></div>
+
+    <div id="emptyMsg" class="empty" style="display:none">
+      No books yet — click <strong>+ Add Book</strong> to create one or press <strong>Seed Sample</strong>.
+    </div>
+  </main>
+
+  <footer>
+    Tip: Use Firestore rules test mode while developing. Replace firebase config below with your project's config.
+  </footer>
+
+  <!-- modal & sidebar containers injected by JS -->
+  <div id="ui-root"></div>
+
+  <!-- Firebase v9 modular using CDN - ES module style -->
+  <script type="module">
+    // --- Replace this with your Firebase config from Firebase Console ---
+    const firebaseConfig = {
+      apiKey: "AIzaSyCbret1JEhq1-elsJtdowJjjl-RvswtR-s",
+      authDomain: "book-management-app-267e1.firebaseapp.com",
+      projectId: "book-management-app-267e1",
+      storageBucket: "book-management-app-267e1.firebasestorage.app",
+      messagingSenderId: "649836037826",
+      appId: "1:649836037826:web:ce2e6b5d17c40d98699d5b"
+    };
+    // -----------------------------------------------------------------
+
+    // import firebase modules from CDN
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-app.js";
+    import {
+      getFirestore, collection, addDoc, doc, updateDoc, deleteDoc, onSnapshot, query, orderBy
+    } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore.js";
+
+    // init
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const booksCol = collection(db, "books");
+
+    // DOM references
+    const grid = document.getElementById('grid');
+    const uiRoot = document.getElementById('ui-root');
+    const openAdd = document.getElementById('openAdd');
+    const seedBtn = document.getElementById('seedBtn');
+    const emptyMsg = document.getElementById('emptyMsg');
+
+    // --- UI utilities ---
+    function createEl(tag, props = {}, children = []) {
+      const el = document.createElement(tag);
+      for (let k in props) {
+        if (k === 'class') el.className = props[k];
+        else if (k === 'html') el.innerHTML = props[k];
+        else el.setAttribute(k, props[k]);
+      }
+      (Array.isArray(children) ? children : [children]).forEach(ch => ch && el.appendChild(typeof ch === 'string' ? document.createTextNode(ch) : ch));
+      return el;
+    }
+
+    // --- Render books ---
+    function renderBooks(list) {
+      grid.innerHTML = '';
+      if (!list.length) {
+        emptyMsg.style.display = 'block';
+        return;
+      } else emptyMsg.style.display = 'none';
+
+      list.forEach(b => {
+        const card = createEl('div', { class: 'card' });
+        const img = createEl('img', { class: 'cover', src: b.coverImageURL || placeholderURL(b.title) });
+        const body = createEl('div', { class: 'card-body' });
+
+        const title = createEl('div', { class: 'title' }, b.title || 'Untitled');
+        const meta = createEl('div', { class: 'meta' }, `Author: ${b.author || 'Unknown'}`);
+        const price = createEl('div', { class: 'price' }, `₹${(b.price || 0)}`);
+
+        const actions = createEl('div', { class: 'card-actions' });
+        const btnUpdate = createEl('button', { class: 'icon-btn' }, 'Update Author');
+        const btnDelete = createEl('button', { class: 'icon-btn' }, 'Delete');
+        const btnView = createEl('button', { class: 'icon-btn' }, 'View Details');
+
+        // Update Author — opens a small prompt
+        btnUpdate.addEventListener('click', async () => {
+          const newAuthor = prompt('Enter new author name', b.author || '');
+          if (newAuthor === null) return;
+          try {
+            await updateDoc(doc(db, 'books', b.id), { author: newAuthor });
+          } catch (err) {
+            alert('Update failed: ' + err.message);
+          }
+        });
+
+        // Delete
+        btnDelete.addEventListener('click', async () => {
+          if (!confirm('Delete this book?')) return;
+          try {
+            await deleteDoc(doc(db, 'books', b.id));
+          } catch (err) {
+            alert('Delete failed: ' + err.message);
+          }
+        });
+
+        // View details modal
+        btnView.addEventListener('click', () => {
+          showModal(b);
+        });
+
+        actions.append(btnUpdate, btnDelete, btnView);
+        body.append(title, meta, price, actions);
+        card.append(img, body);
+        grid.appendChild(card);
+      });
+    }
+
+    // --- Modal for viewing details ---
+    function showModal(book) {
+      const backdrop = createEl('div', { class: 'modal-backdrop' });
+      const modal = createEl('div', { class: 'modal' });
+
+      const close = createEl('div', { class: 'close-x' }, '✕');
+      close.style.float = 'right';
+      close.style.cursor = 'pointer';
+      close.addEventListener('click', () => backdrop.remove());
+
+      const row = createEl('div', { class: 'row' });
+      const img = createEl('img', { src: book.coverImageURL || placeholderURL(book.title) });
+      const info = createEl('div');
+      const t = createEl('h2', { style: 'margin:0 0 8px 0' }, book.title || 'Untitled');
+      const author = createEl('p', { class: 'muted' }, `Author: ${book.author || '-'}`);
+      const price = createEl('p', {}, `Price: ₹${book.price || 0}`);
+      const raw = createEl('pre', { style:'background:rgba(255,255,255,0.02); padding:10px;border-radius:8px;color:var(--muted);' }, JSON.stringify(book, null, 2));
+
+      info.append(t, author, price, raw);
+      row.append(img, info);
+      modal.append(close, row);
+      backdrop.appendChild(modal);
+      uiRoot.appendChild(backdrop);
+      backdrop.addEventListener('click', (e) => { if (e.target === backdrop) backdrop.remove(); });
+    }
+
+    // --- Sidebar Add Form ---
+    function showAddSidebar() {
+      if (document.querySelector('.sidebar')) return;
+      const sidebar = createEl('div', { class: 'sidebar' });
+      const close = createEl('div', { class: 'close-x' }, '✕');
+      close.addEventListener('click', () => sidebar.remove());
+
+      const h = createEl('h3', {}, 'Add a New Book');
+      const form = createEl('form');
+
+      const fTitle = createEl('div', { class: 'form-row' },
+        [ createEl('label', {}, 'Title'),
+          createEl('input', { type: 'text', name: 'title', required: true }) ]
+      );
+      const fAuthor = createEl('div', { class: 'form-row' },
+        [ createEl('label', {}, 'Author'),
+          createEl('input', { type: 'text', name: 'author', required: true }) ]
+      );
+      const fPrice = createEl('div', { class: 'form-row' },
+        [ createEl('label', {}, 'Price (₹)'),
+          createEl('input', { type: 'number', name: 'price', required: true, min: 0 }) ]
+      );
+      const fImage = createEl('div', { class: 'form-row' },
+        [ createEl('label', {}, 'Cover Image URL (optional)'),
+          createEl('input', { type: 'text', name: 'cover' }) ]
+      );
+
+      const submit = createEl('button', { class: 'btn primary', type: 'submit' }, 'Add Book');
+      submit.style.marginTop='6px';
+
+      form.append(fTitle, fAuthor, fPrice, fImage, submit);
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fd = new FormData(form);
+        const payload = {
+          title: fd.get('title').trim(),
+          author: fd.get('author').trim(),
+          price: Number(fd.get('price')) || 0,
+          coverImageURL: fd.get('cover').trim() || ''
+        };
+        try {
+          await addDoc(booksCol, payload);
+          sidebar.remove();
+        } catch (err) {
+          alert('Add failed: ' + err.message);
+        }
+      });
+
+      sidebar.append(close, h, form);
+      uiRoot.appendChild(sidebar);
+    }
+
+    // placeholder image generator (simple colored placeholder)
+    function placeholderURL(text = '') {
+      const t = encodeURIComponent((text || 'Book').slice(0,18));
+      // using dummyimage (public) - will load externally; okay for demo
+      return `https://dummyimage.com/400x600/111827/9ca3af&text=${t}`;
+    }
+
+    // --- Realtime subscription ---
+    const q = query(booksCol, orderBy('title'));
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const docs = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+      renderBooks(docs);
+    }, (err) => {
+      console.error('Realtime error', err);
+      alert('Realtime listener error: ' + err.message);
+    });
+
+    // --- Seed sample data ---
+    seedBtn.addEventListener('click', async () => {
+      const sample = [
+        { title: "Clean Code", author: "Robert C. Martin", price: 499, coverImageURL: "https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?q=80&w=400&auto=format&fit=crop&crop=faces" },
+        { title: "You Don't Know JS", author: "Kyle Simpson", price: 399, coverImageURL: "https://images.unsplash.com/photo-1512820790803-83ca734da794?q=80&w=400&auto=format&fit=crop&crop=faces" },
+        { title: "Eloquent JavaScript", author: "Marijn Haverbeke", price: 349, coverImageURL: "https://images.unsplash.com/photo-1519681393784-d120267933ba?q=80&w=400&auto=format&fit=crop&crop=faces" },
+        { title: "Design Patterns", author: "GoF", price: 599, coverImageURL: "" },
+        { title: "Refactoring", author: "Martin Fowler", price: 450, coverImageURL: "" }
+      ];
+      try {
+        for (const b of sample) await addDoc(booksCol, b);
+        alert('Seeded sample books!');
+      } catch (err) {
+        alert('Seeding failed: ' + err.message);
+      }
+    });
+
+    // open add form
+    openAdd.addEventListener('click', showAddSidebar);
+
+    // cleanup when window unloads
+    window.addEventListener('beforeunload', () => {
+      if (typeof unsubscribe === 'function') unsubscribe();
+    });
+  </script>
+</body>
+</html>
